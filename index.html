@@ -251,7 +251,7 @@ function start(mode, ch){
     n = left > 0 ? Math.min(left, pool.length) : Math.min(40, pool.length);
   }
   const ids = pool.slice(0, n).map(q=>q.id);
-  ses = { ids, i:0, done:0, right:0, wrong:[], unknowns:[], unknown:false, start:Date.now(), mode, ch, answered:false, order:[], sel:new Set(), selText:"", revealed:false };
+  ses = { ids, i:0, done:0, right:0, wrongN:0, unknownN:0, wrong:[], unknowns:[], unknown:false, start:Date.now(), mode, ch, answered:false, order:[], sel:new Set(), selText:"", revealed:false };
   view = "quiz"; render(); window.scrollTo(0,0);
 }
 function priority(a,b){
@@ -397,6 +397,7 @@ function markUnknown(){
 function commitUnknown(){
   const q = cur(), r = R(q.id);
   ses.done++; S.day.done++;
+  ses.unknownN++;
   r.u = (r.u||0) + 1; r.s = 0; r.t = Date.now();
   S.rec[q.id] = r;
   if (!ses.unknowns.includes(q.id)) ses.unknowns.push(q.id);
@@ -430,6 +431,7 @@ function commit(ok){
     r.c = (r.c||0) + 1; r.s = (r.s||0) + 1;
   } else {
     r.w = (r.w||0) + 1; r.s = 0;
+    ses.wrongN++;
     if (!ses.wrong.includes(q.id)) ses.wrong.push(q.id);
     const at = ses.i + 6;
     if (at < ses.ids.length && !ses.ids.slice(ses.i+1, at).includes(q.id)) ses.ids.splice(at, 0, q.id);
@@ -456,18 +458,20 @@ function quit(){
   ses = null; go("home");
 }
 function renderResult(){
-  const total = ses.done, right = ses.right, acc = total ? Math.round(right/total*100) : 0;
+  const total = ses.done, right = ses.right, wrongN = ses.wrongN||0, unknownN = ses.unknownN||0;
+  const attempted = right + wrongN;
+  const accHtml = attempted ? Math.round(right/attempted*100) + "<small>%</small>" : "—";
   const items = [...new Set([...ses.wrong, ...ses.unknowns])];
   document.getElementById("app").innerHTML =
-  '<div class="card result"><div class="eyebrow">本轮完成</div><div class="score">'+acc+'<small>%</small></div>'+
-  '<div class="meta">'+total+' 题 · 正确 '+right+' · 不知道 '+ses.unknowns.length+' · 用时 '+fmtDur(Date.now()-ses.start)+'</div>'+
+  '<div class="card result"><div class="eyebrow">本轮完成</div><div class="score">'+accHtml+'</div>'+
+  '<div class="meta">'+total+' 题 · 正确 '+right+' · 答错 '+wrongN+' · 不知道 '+unknownN+' · 用时 '+fmtDur(Date.now()-ses.start)+'</div>'+
   '<button class="primary" onclick="'+(items.length?'startWrong()':'go(\'home\')')+'">'+(items.length?"重做本轮错题 / 待学（"+items.length+"）":"返回首页")+'</button>'+
   (items.length?'<div class="wronglist">'+items.map(id=>{const q=byId.get(id);const isW=ses.wrong.includes(id),isU=ses.unknowns.includes(id);const tag=isW&&isU?"错·不知":isW?"错":"不知";return '<button class="row" onclick="openDetail('+id+')"><span class="r-main">'+esc(q.stem.slice(0,60))+(q.stem.length>60?"…":"")+'</span><span class="r-n">'+tag+'</span></button>';}).join("")+'</div>':'')+
   '</div><div class="bottom"><button class="ghost" style="width:100%" onclick="go(\'home\')">返回首页</button></div>';
 }
 function startWrong(){
   const ids = [...new Set([...ses.wrong, ...ses.unknowns])];
-  ses = { ids, i:0, done:0, right:0, wrong:[], unknowns:[], unknown:false, start:Date.now(), mode:"wrong", answered:false, order:[], sel:new Set(), selText:"", revealed:false };
+  ses = { ids, i:0, done:0, right:0, wrongN:0, unknownN:0, wrong:[], unknowns:[], unknown:false, start:Date.now(), mode:"wrong", answered:false, order:[], sel:new Set(), selText:"", revealed:false };
   view = "quiz"; render(); window.scrollTo(0,0);
 }
 
@@ -526,7 +530,7 @@ function renderDetail(){
 }
 function toggleFlag(){ const r = R(detailId); r.f = r.f?0:1; S.rec[detailId]=r; save(); renderDetail(); toast(r.f?"已收藏":"已取消收藏"); }
 function startSingle(){
-  ses = { ids:[detailId], i:0, done:0, right:0, wrong:[], unknowns:[], unknown:false, start:Date.now(), mode:"single", answered:false, order:[], sel:new Set(), selText:"", revealed:false };
+  ses = { ids:[detailId], i:0, done:0, right:0, wrongN:0, unknownN:0, wrong:[], unknowns:[], unknown:false, start:Date.now(), mode:"single", answered:false, order:[], sel:new Set(), selText:"", revealed:false };
   view="quiz"; render(); window.scrollTo(0,0);
 }
 
